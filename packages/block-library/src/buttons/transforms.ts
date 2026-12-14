@@ -40,6 +40,10 @@ const transforms = {
 						// Get first url.
 						const link = element.querySelector( 'a' );
 						const url = link?.getAttribute( 'href' );
+						// Preserve the link's "Open in new tab" and rel settings.
+						const linkTarget =
+							link?.getAttribute( 'target' ) || undefined;
+						const rel = link?.getAttribute( 'rel' ) || undefined;
 						// Create singular button in the buttons block.
 						return createBlock( 'core/button', {
 							...attributes,
@@ -52,6 +56,8 @@ const transforms = {
 							),
 							text,
 							url,
+							linkTarget,
+							rel,
 						} );
 					} )
 				),

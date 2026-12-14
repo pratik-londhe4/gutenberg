@@ -1,12 +1,30 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import transforms from '../transforms';
 
-const isMatch = transforms!
+vi.mock( '@wordpress/blocks', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import( '@wordpress/blocks' ) >() ),
+	createBlock: (
+		name: string,
+		attributes: Record< string, unknown > = {},
+		innerBlocks: unknown[] = []
+	) => ( { name, attributes, innerBlocks } ),
+} ) );
+
+const paragraphTransform = transforms!
 	.from!.filter(
 		( transform ) =>
 			transform.type === 'block' && transform.isMultiBlock === true
 	)
-	.find( ( { blocks } ) => blocks.includes( 'core/paragraph' ) )!.isMatch!;
+	.find( ( { blocks } ) => blocks.includes( 'core/paragraph' ) )!;
+
+const isMatch = paragraphTransform.isMatch!;
+
+const transformParagraph = ( content: string ) =>
+	(
+		paragraphTransform.transform as unknown as (
+			attributes: { content: string }[]
+		) => { innerBlocks: { attributes: Record< string, unknown > }[] }
+	 )( [ { content } ] ).innerBlocks[ 0 ].attributes;
 
 const paragraphWithFootnote = {
 	content:
@@ -39,5 +57,28 @@ describe( 'Paragraph to Buttons transform', () => {
 				[]
 			)
 		).toBe( true );
+	} );
+
+	it( 'preserves the link target and rel attributes', () => {
+		const attributes = transformParagraph(
+			'<a href="https://example.com" target="_blank" rel="noreferrer noopener nofollow">Learn more</a>'
+		);
+
+		// `text` is not asserted: jsdom does not implement `innerText`.
+		expect( attributes ).toMatchObject( {
+			url: 'https://example.com',
+			linkTarget: '_blank',
+			rel: 'noreferrer noopener nofollow',
+		} );
+	} );
+
+	it( 'does not set target or rel when the link has none', () => {
+		const attributes = transformParagraph(
+			'<a href="https://example.com">Learn more</a>'
+		);
+
+		expect( attributes.url ).toBe( 'https://example.com' );
+		expect( attributes.linkTarget ).toBeUndefined();
+		expect( attributes.rel ).toBeUndefined();
 	} );
 } );
